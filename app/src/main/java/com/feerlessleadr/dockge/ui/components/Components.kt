@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,7 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -114,13 +117,17 @@ fun ListCard(
     else Card(modifier.fillMaxWidth(), shape = shape, colors = colors) { inner() }
 }
 
-/** The screen title: compact, directly under the status bar (a back arrow row above it when [onBack] is given). */
+/**
+ * The screen title as a rounded card in the theme colour, in the style of Downbeat: the title, a line of live counts under
+ * it, and an optional big round icon. A back arrow (and [actions]) sit in a row above the card when [onBack] is given.
+ */
 @Composable
 fun ScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    icon: Painter? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
@@ -133,15 +140,34 @@ fun ScreenHeader(
                 actions()
             }
         }
-        Text(
-            title,
-            Modifier.padding(horizontal = 4.dp, vertical = if (onBack == null) 12.dp else 0.dp),
-            style = MaterialTheme.typography.headlineMedium,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        )
-        subtitle?.let {
-            Text(it, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val onCard = MaterialTheme.colorScheme.onPrimaryContainer
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = onCard,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                subtitle?.let {
+                    // Always one line tall, so the card does not jump when the counts arrive.
+                    Text(it.ifBlank { " " }, style = MaterialTheme.typography.bodyMedium, maxLines = 2, color = onCard.copy(alpha = 0.75f))
+                }
+            }
+            if (icon != null) {
+                Box(
+                    Modifier.padding(start = 12.dp).size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(26.dp))
+                }
+            }
         }
     }
 }

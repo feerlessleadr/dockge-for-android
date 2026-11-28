@@ -3,6 +3,7 @@ package com.feerlessleadr.dockge.ui.theme
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -32,22 +33,33 @@ private val LightColors = lightColorScheme(
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF6F4FA),
     surfaceContainer = Color(0xFFF1EFF6), surfaceContainerHigh = Color(0xFFEBE9F0), surfaceContainerHighest = Color(0xFFE5E3EA),
     outline = Color(0xFF777680), outlineVariant = Color(0xFFC7C6D0),
+    surfaceTint = Color.Transparent,
 )
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8FB3FF), onPrimary = Color(0xFF002A78),
-    primaryContainer = Color(0xFF1B3C85), onPrimaryContainer = Color(0xFFDCE6FF),
-    secondary = Color(0xFFBFC6DC), onSecondary = Color(0xFF293041),
-    secondaryContainer = Color(0xFF1B3C85), onSecondaryContainer = Color(0xFFDCE6FF),
-    tertiary = Color(0xFFFFC875), onTertiary = Color(0xFF4A2F00),
-    background = Color(0xFF121318), onBackground = Color(0xFFE4E1E9),
-    surface = Color(0xFF121318), onSurface = Color(0xFFE4E1E9),
-    surfaceVariant = Color(0xFF46464F), onSurfaceVariant = Color(0xFFC7C6D0),
-    surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF17181D),
-    surfaceContainer = Color(0xFF1B1B21), surfaceContainerHigh = Color(0xFF22222A), surfaceContainerHighest = Color(0xFF2A2A32),
-    outline = Color(0xFF918F9A), outlineVariant = Color(0xFF46464F),
-)
+// Dark follows the owner's dark theme rules (DESIGN-STANDARDS.md, section 1): the same recipe as light with saturated mid-tone
+// accents, surfaces with only a faint hint of the brand blue, contrast-checked text, and no default Material tint. The seed
+// is the brand blue; ColorMath builds every role from it.
+private const val BRAND_SEED = 0xFF1D63ED.toInt()
 
-/** Success and warning have no slot in the Material color scheme, so they live here (error uses the scheme's own). */
+private fun darkSchemeFrom(c: SeedColors): ColorScheme {
+    fun k(argb: Int) = Color(argb)
+    return darkColorScheme(
+        primary = k(c.primary), onPrimary = k(c.onPrimary), primaryContainer = k(c.primaryContainer), onPrimaryContainer = k(c.onPrimaryContainer),
+        secondary = k(c.secondary), onSecondary = k(c.onSecondary), secondaryContainer = k(c.secondaryContainer), onSecondaryContainer = k(c.onSecondaryContainer),
+        tertiary = k(c.tertiary), onTertiary = k(c.onTertiary),
+        background = k(c.background), onBackground = k(c.onBackground), surface = k(c.surface), onSurface = k(c.onSurface),
+        surfaceVariant = k(c.surfaceVariant), onSurfaceVariant = k(c.onSurfaceVariant),
+        surfaceContainer = k(c.surfaceContainer), surfaceContainerHigh = k(c.surfaceContainerHigh), outline = k(c.outline),
+        outlineVariant = k(c.surfaceVariant),
+        // No default purple blended over raised surfaces, and every other surface role follows the palette too.
+        surfaceTint = Color.Transparent,
+        surfaceContainerLowest = k(c.surface), surfaceContainerLow = k(c.surface), surfaceContainerHighest = k(c.surfaceContainerHigh),
+        surfaceDim = k(c.surface), surfaceBright = k(c.surfaceContainerHigh),
+    )
+}
+
+private val DarkColors = darkSchemeFrom(ColorMath.seedColors(BRAND_SEED, true))
+
+/** Success and and warning have no slot in the Material color scheme, so they live here (error uses the scheme's own). */
 @Immutable
 class StatusColors(val ok: Color, val okContainer: Color, val warn: Color, val warnContainer: Color)
 

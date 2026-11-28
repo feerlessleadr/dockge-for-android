@@ -24,3 +24,8 @@ Consequence: the launcher entry changes from `MainActivity` to the `.IconBlue` a
 
 ## Not in this change
 Login and add-instance screens keep their current layout (they only pick up the new theme). No custom font. No change to behavior.
+
+## Downbeat style (2026-11-28)
+- **Dark theme** follows the shared rules in `C:\dev\_docs\DESIGN-STANDARDS.md` section 1: the dark scheme comes from the brand blue through `ColorMath` (saturated mid-tone accents, surfaces with only a faint blue hint, contrast-checked text), no default Material tint in either mode.
+- **Headers**: a rounded card in the theme's container colour, bold title, subtitle line, optional round icon on the right. The back arrow and actions stay in a row above the card.
+- **Bottom bar**: floating, rounded, with space around it. The current tab is a pill with its name; the other tab shows its icon only.

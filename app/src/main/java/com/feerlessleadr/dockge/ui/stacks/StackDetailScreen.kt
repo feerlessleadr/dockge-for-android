@@ -180,6 +180,7 @@ fun StackDetailScreen(vm: InstancesViewModel, instanceId: String, endpoint: Stri
                 item {
                     ScreenHeader(
                         stack?.title ?: stackName, onBack = onBack,
+                        icon = painterResource(R.drawable.ic_box),
                         actions = {
                             Box {
                                 IconButton(onClick = { moreMenu = true }, enabled = canAct) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }

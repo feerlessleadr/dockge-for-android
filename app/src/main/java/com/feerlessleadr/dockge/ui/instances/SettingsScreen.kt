@@ -1,5 +1,6 @@
 package com.feerlessleadr.dockge.ui.instances
 
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +64,7 @@ fun SettingsScreen(vm: InstancesViewModel, onNavigate: (String) -> Unit, onOpenA
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ScreenHeader("Settings")
+            ScreenHeader("Settings", icon = rememberVectorPainter(Icons.Filled.Settings))
             SectionHeader("Notifications")
             Card(
                 onClick = onOpenAlerts, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),

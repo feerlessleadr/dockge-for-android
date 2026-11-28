@@ -1,5 +1,7 @@
 package com.feerlessleadr.dockge.ui.stacks
 
+import com.feerlessleadr.dockge.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,7 +93,7 @@ fun StackListScreen(vm: InstancesViewModel, instanceId: String, onBack: () -> Un
         val all = servers?.filter { it.endpoint.isEmpty() }
         if (all == null) {
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-                ScreenHeader(instance?.name ?: "Instance", onBack = onBack)
+                ScreenHeader(instance?.name ?: "Instance", onBack = onBack, icon = painterResource(R.drawable.ic_server))
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Waiting for the stack list...") }
             }
             return@Scaffold
@@ -142,6 +144,7 @@ fun StackListScreen(vm: InstancesViewModel, instanceId: String, onBack: () -> Un
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ScreenHeader(
                         instance?.name ?: "Instance", onBack = onBack,
+                        icon = painterResource(R.drawable.ic_server),
                         subtitle = "${allStacks.size} stacks, $running running" + if (multi) " on ${all.size} servers" else "",
                     )
                     if (connection != ConnectionState.Connected) {

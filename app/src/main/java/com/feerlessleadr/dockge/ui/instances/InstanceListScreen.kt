@@ -103,7 +103,7 @@ fun InstanceListScreen(
     ) { padding ->
         if (rows.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-                ScreenHeader("Instances")
+                ScreenHeader("Instances", icon = painterResource(R.drawable.ic_server))
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text("No instances yet. Add your first Dockge server.", style = MaterialTheme.typography.bodyLarge)
                 }
@@ -118,7 +118,7 @@ fun InstanceListScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
-                    ScreenHeader("Instances", subtitle = "${rows.size} ${if (rows.size == 1) "server" else "servers"}, $connected connected")
+                    ScreenHeader("Instances", subtitle = "${rows.size} ${if (rows.size == 1) "server" else "servers"}, $connected connected", icon = painterResource(R.drawable.ic_server))
                 }
                 if (totalUpdates > 0) {
                     item {
