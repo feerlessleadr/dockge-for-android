@@ -127,7 +127,7 @@ class SelfUpdateWatchTest {
 
         val state = r.manager.selfUpdate.value[a.id]!!
         assertFalse(state.watching)
-        assertEquals("A self-update is already running", state.error)
+        assertEquals("A self-update is already running", state.notice)
     }
 
     @Test fun refusesWithoutAnAvailableUpdate() = runTest {
@@ -142,7 +142,7 @@ class SelfUpdateWatchTest {
         r.manager.startSelfUpdate(a.id)
         runCurrent()
         assertTrue(api.starts.isEmpty())
-        assertEquals("No Dockge update is available.", r.manager.selfUpdate.value[a.id]!!.error)
+        assertEquals("No Dockge update is available.", r.manager.selfUpdate.value[a.id]!!.notice)
     }
 
     @Test fun aForcedCheckAsksTheServerToCheckBeforeReadingTheStatus() = runTest {
@@ -170,6 +170,25 @@ class SelfUpdateWatchTest {
         val state = r.manager.selfUpdate.value[a.id]!!
         assertFalse(state.reachable)
         assertEquals("Sign in to check Dockge's update.", state.error)
+    }
+
+    @Test fun anUpdateInProgressOnTheServerIsWatchedAgainAfterTheAppWasAway() = runTest {
+        val api = FakeSelfApi()
+        api.statuses += { status(false, op("waiting-health", "health-check")) }
+        api.lastStatus = { status(false, op("succeeded", "health-check")) }
+        val r = Rig(this, api)
+        val a = r.repo.add("A", "https://a.example.com", blue).getOrThrow()
+        r.vault.put(a.id, "T")
+        r.manager.start(); runCurrent()
+
+        r.manager.refreshSelfUpdate(a.id)
+        assertTrue(r.manager.selfUpdate.value[a.id]!!.watching)
+        assertTrue(api.starts.isEmpty())
+
+        advanceTimeBy(10_000); runCurrent()
+        val state = r.manager.selfUpdate.value[a.id]!!
+        assertFalse(state.watching)
+        assertEquals("succeeded", state.status?.operation?.state)
     }
 
     @Test fun anUnreachableServerKeepsTheLastStatus() = runTest {

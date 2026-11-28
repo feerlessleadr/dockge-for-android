@@ -12,6 +12,8 @@ data class SelfUpdateState(
     val reachable: Boolean = false,
     /** True from the moment the app asked for an update until the server reports its end (or the watch gives up). */
     val watching: Boolean = false,
-    /** Why the last request or start was refused or failed, shown on the card. */
+    /** Why the last status request failed (unreachable, login refused ...). A later successful read clears it. */
     val error: String? = null,
+    /** Why a start was refused (no update, not signed in, another run active ...). Only a new start clears it. */
+    val notice: String? = null,
 )

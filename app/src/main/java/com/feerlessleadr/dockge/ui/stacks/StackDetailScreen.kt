@@ -142,6 +142,10 @@ fun StackDetailScreen(vm: InstancesViewModel, instanceId: String, endpoint: Stri
     // Like the web's Updates tab: ask the server to check the registry when this stack opens, on pull-to-refresh and on "Check now".
     var checkTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(isSelf, updateRefresh, checkTick) { if (isSelf) vm.checkSelfUpdate(instanceId) }
+    // While the server reports an update in progress, keep reading its status, whoever started the run and whenever
+    // this screen was opened (the container list below already refreshes itself).
+    val selfActive = SelfUpdatePolicy.isActive(selfStatus?.operation)
+    LaunchedEffect(isSelf, selfActive) { while (isSelf && selfActive) { delay(3_000); vm.refreshSelfUpdate(instanceId) } }
     val uriHandler = LocalUriHandler.current
 
     // Keyed on the connection too: when the instance reconnects (for example after the phone slept) the loop starts

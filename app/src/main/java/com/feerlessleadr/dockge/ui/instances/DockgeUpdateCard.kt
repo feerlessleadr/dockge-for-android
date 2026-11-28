@@ -46,6 +46,7 @@ fun dockgeUpdateNeedsAttention(state: SelfUpdateState?): Boolean {
  */
 @Composable
 fun DockgeUpdateCard(state: SelfUpdateState?, onUpdate: () -> Unit, onCheck: () -> Unit) {
+    val backupSentence = SelfUpdatePolicy.backupSentence(state?.status?.backupProvider)
     val status = state?.status
     val operation = status?.operation
     val active = state?.watching == true || SelfUpdatePolicy.isActive(operation)
@@ -75,7 +76,7 @@ fun DockgeUpdateCard(state: SelfUpdateState?, onUpdate: () -> Unit, onCheck: () 
                         fontFamily = FontFamily.Monospace, style = small, color = content,
                     )
                     Text(
-                        "Dockge backs up its data first, then restarts. The app is disconnected for a short time and reconnects by itself.",
+                        SelfUpdatePolicy.backupSentence(status.backupProvider) + " Then Dockge restarts; the app is disconnected for a short time and reconnects by itself.",
                         style = small, color = content,
                     )
                     if (state?.reachable != true) Text("Dockge is not reachable right now.", style = small, color = content)
@@ -96,6 +97,7 @@ fun DockgeUpdateCard(state: SelfUpdateState?, onUpdate: () -> Unit, onCheck: () 
                 status?.error?.let { Text("The server could not check for an update: $it", style = small, color = MaterialTheme.colorScheme.error) }
                 val error = state?.error
                 if (error != null && status != null) Text(error, style = small, color = MaterialTheme.colorScheme.error)
+                state?.notice?.let { Text(it, style = small, color = MaterialTheme.colorScheme.error) }
                 status?.checkedAt?.let { Text("Checked ${Uptime.format(it, Instant.now())} ago.", style = small, color = content) }
                 TextButton(onClick = onCheck, contentPadding = PaddingValues(horizontal = 0.dp)) { Text("Check now") }
             }
@@ -108,8 +110,8 @@ fun DockgeUpdateCard(state: SelfUpdateState?, onUpdate: () -> Unit, onCheck: () 
             title = { Text("Update Dockge?") },
             text = {
                 Text(
-                    "Dockge backs up its data, then replaces its own container with the new version. Dockge is offline for a short time, " +
-                        "so the app disconnects and reconnects by itself. If the new version does not start healthy, the previous version is restored automatically.",
+                    "$backupSentence\n\nThen Dockge replaces its own container with the new version. Dockge is offline for a short time, " +
+                        "so the app disconnects and reconnects by itself. If the new version does not start healthy, the server tries to restore the previous version.",
                 )
             },
             confirmButton = {

@@ -14,7 +14,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -79,6 +81,8 @@ private fun LazyListScope.instanceUpdates(
             SectionHeader(instanceName)
             if (dockgeUpdateNeedsAttention(self)) {
                 val scope = rememberCoroutineScope()
+                val selfActive = SelfUpdatePolicy.isActive(self?.status?.operation)
+                LaunchedEffect(selfActive) { while (selfActive) { delay(3_000); vm.refreshSelfUpdate(instanceId) } }
                 DockgeUpdateCard(state = self, onUpdate = { vm.updateDockge(instanceId) }, onCheck = { scope.launch { vm.checkSelfUpdate(instanceId) } })
             }
             withUpdates.forEach { s -> UpdateRow(s, updates?.get(s.endpoint)?.availableFor(s.name).orEmpty().map { it.image }) { onOpen(instanceId, s.endpoint, s.name) } }
