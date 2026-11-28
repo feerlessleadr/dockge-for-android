@@ -92,6 +92,15 @@ class SelfUpdateTest {
         assertFalse(SelfUpdatePolicy.isDockgeContainer("nginx:latest", "web", repo, "dockge-enhanced"))
     }
 
+    @Test fun parsesTheBackupProviderAndSaysPlainlyWhenNoBackupIsTaken() {
+        val parsed = SelfUpdateParser.parseStatus("""{"ok":true,"updateAvailable":true,"remoteDigest":"$digest","repo":"aerya/dockge-enhanced","selfUpdateSettings":{"mode":"manual","backupProvider":"external"}}""")
+        assertEquals("external", parsed.backupProvider)
+        assertTrue(SelfUpdatePolicy.backupSentence("external").startsWith("No backup is taken"))
+        assertTrue(SelfUpdatePolicy.backupSentence("restic").contains("Restic"))
+        assertTrue(SelfUpdatePolicy.backupSentence(null).contains("did not report"))
+        assertNull(SelfUpdateParser.parseStatus("""{"ok":true,"updateAvailable":false}""").backupProvider)
+    }
+
     @Test fun activeAndFinishedStatesAreDisjointAndKnown() {
         assertTrue(SelfUpdatePolicy.isActive(op("waiting-health")))
         assertFalse(SelfUpdatePolicy.isActive(op("scheduled")))

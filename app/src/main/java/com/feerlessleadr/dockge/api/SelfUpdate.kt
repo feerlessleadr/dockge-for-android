@@ -49,6 +49,8 @@ data class SelfUpdateStatus(
     val checkedAt: Instant?,
     val error: String?,
     val operation: SelfUpdateOperation?,
+    /** How the server backs up before an update: "restic", "zerobyte" or "external" (it takes none itself). Null when not reported. */
+    val backupProvider: String? = null,
 )
 
 object SelfUpdatePolicy {
@@ -99,6 +101,17 @@ object SelfUpdatePolicy {
         isDockgeImage(image, repo?.takeIf { it.isNotBlank() } ?: DEFAULT_REPO) ||
             name.trimStart('/') == (containerName?.takeIf { it.isNotBlank() } ?: "dockge-enhanced")
 
+    /**
+     * What the server does about a backup before the update, in words for the confirm dialog. With "external" the
+     * server skips its own backup stages, so the owner must be told that no backup is taken.
+     */
+    fun backupSentence(provider: String?): String = when (provider) {
+        "restic" -> "Dockge first backs up its data with Restic and checks the backup."
+        "zerobyte" -> "Dockge first backs up its data with Zerobyte and checks the backup."
+        "external" -> "No backup is taken: Dockge's backup is set to external, so it skips its own. Make sure you have your own backup of Dockge's data."
+        else -> "Whether Dockge backs up its data first depends on its backup setting, which the server did not report. Make sure you have a backup."
+    }
+
     /** Short label for a stage name from the server. */
     fun stageLabel(stage: String?): String = when (stage) {
         null, "", "preparing" -> "Preparing"
@@ -129,6 +142,7 @@ object SelfUpdateParser {
             checkedAt = obj.str("checkedAt")?.let(::instant),
             error = obj.str("error"),
             operation = (obj["operation"] as? JsonObject)?.let(::operation),
+            backupProvider = (obj["selfUpdateSettings"] as? JsonObject)?.str("backupProvider"),
         )
     }
 

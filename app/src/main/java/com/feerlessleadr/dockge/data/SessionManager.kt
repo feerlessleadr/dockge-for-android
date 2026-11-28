@@ -92,6 +92,7 @@ class SessionManager(
             // A forced check asks the registry now, as the web does when its Updates tab opens; otherwise the server's last result is read.
             val status = if (forceCheck) selfClient.check(entry.baseUrl, token) else selfClient.status(entry.baseUrl, token)
             setSelf(id) { it.copy(status = status, reachable = true, error = null) }
+            resumeSelfWatchIfNeeded(id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -118,11 +119,11 @@ class SessionManager(
             else -> null
         }
         if (refusal != null || entry == null || token == null || target == null) {
-            setSelf(id) { it.copy(error = refusal) }
+            setSelf(id) { it.copy(notice = refusal) }
             return
         }
         logs[id]?.add("self-update requested: $target")
-        setSelf(id) { it.copy(watching = true, error = null) }
+        setSelf(id) { it.copy(watching = true, notice = null) }
         selfWatch[id] = scope.launch {
             var startRefusal: String? = null
             val start = launch {
@@ -150,7 +151,7 @@ class SessionManager(
                 if (SelfUpdatePolicy.isActive(operation)) sawActive = true
                 // The server refused the start (for example another update is running) and nothing is in progress.
                 if (start.isCompleted && !sawActive && startRefusal != null) {
-                    setSelf(id) { it.copy(error = startRefusal) }
+                    setSelf(id) { it.copy(notice = startRefusal) }
                     break
                 }
                 // A finished state only counts once this run was seen, or the start call has answered (an old result is not news).
@@ -158,7 +159,31 @@ class SessionManager(
                 delay(SELF_UPDATE_POLL_MS)
             }
             setSelf(id) { it.copy(watching = false) }
-            // The server may still list the Dockge image as pending until its next check: ask again now.
+            // The server may still list the Dockge image as pending until its next check: ask for a fresh check now.
+            refreshSelfUpdate(id, forceCheck = true)
+            refreshUpdates(id)
+        }
+    }
+
+    /**
+     * The server can report a Dockge update in progress that this app is not watching (the app was closed or restarted
+     * meanwhile). The update runs on the server either way; this only brings the live view back: poll until the server
+     * reports an end, as a run started here does.
+     */
+    private fun resumeSelfWatchIfNeeded(id: String) {
+        if (selfWatch[id]?.isActive == true) return
+        if (!SelfUpdatePolicy.isActive(_selfUpdate.value[id]?.status?.operation)) return
+        logs[id]?.add("self-update in progress on the server: watching again")
+        setSelf(id) { it.copy(watching = true) }
+        selfWatch[id] = scope.launch {
+            val deadline = clock() + SELF_UPDATE_WATCH_MS
+            while (clock() < deadline && entries.containsKey(id)) {
+                delay(SELF_UPDATE_POLL_MS)
+                refreshSelfUpdate(id)
+                if (SelfUpdatePolicy.isFinished(_selfUpdate.value[id]?.status?.operation)) break
+            }
+            setSelf(id) { it.copy(watching = false) }
+            refreshSelfUpdate(id, forceCheck = true)
             refreshUpdates(id)
         }
     }
