@@ -160,3 +160,15 @@
 - **Decision**: (1) The dark colour scheme is now generated from the brand blue (`0xFF1D63ED`) by `ui/theme/ColorMath.kt`, a port of Downbeat's recipe without the music parts: saturated mid-tone accents, surfaces with a faint hint of blue at about 9 percent lightness (containers 13 and 17), contrast-checked text (4.5 on colours, 7 for body text, 3 for accents). `surfaceTint` is transparent in both modes and every dark surface role is set. The hand-made light scheme is unchanged. Wallpaper colours stay an opt-in. (2) `ScreenHeader` is a rounded card in the theme's container colour with a bold title, a subtitle that is always one line tall, and an optional big round icon (Instances, Alerts, Settings, Updates, stack list and stack detail have one). (3) `AppNavigationBar` is a floating rounded bar: the current tab in a pill with its name, the others icon only. No palette picker, no tab labels setting, no customizable bar (the app has two tabs).
 - **Rationale**: One recipe for both apps keeps dark as vivid as light. The header and bar are the parts of Downbeat the owner named; the rest of Downbeat's UI depends on music or a larger navigation.
 - **Impact**: `ui/theme/ColorMath.kt` (new), `ui/theme/Theme.kt`, `ui/components/Components.kt` (`ScreenHeader`), `ui/components/AppNavigationBar.kt`, the screens that call `ScreenHeader`, `ColorMathTest`. `docs/design.md` and `DESIGN-STANDARDS.md` updated. Not seen on a device yet; the owner should compare light and dark side by side (standard rule 9).
+
+### 2026-11-28, Add instance as a two-step flow in the app style
+- **Context**: The add-instance screen (plain top bar, default fields) and the separate sign-in dialog were the last places in the old style.
+- **Options considered**: A) restyle both as they were; B) one screen with address and sign-in together; C) two steps (server, then sign in).
+- **Decision**: C. Step 1 is name, address and colour with a header card and a step bar; "Next" saves the instance. Step 2 is the sign-in form (and the 2FA code) in the same screen, with "Sign in later". Editing an existing instance stays one screen with the same header. New shared `AppTextField` (rounded, filled) and `StepBar`; the list's sign-in dialog uses `AppTextField` too.
+- **Rationale**: Matches the header-card style of the other screens, and saving before signing in means leaving step 2 never loses the instance.
+- **Impact**: `InstanceEditScreen.kt`, `Components.kt`, `InstanceListScreen.kt` (LoginDialog). Not yet restyled: the debug-only Diagnostics screen and the plain AlertDialogs.
+
+### 2026-11-28, Dialogs and Diagnostics in the app style
+- **Context**: After the add-instance flow, the plain AlertDialogs and the debug Diagnostics screen were the last default-looking parts.
+- **Decision**: New `AppDialog` (same slots as AlertDialog; 28dp surface, title in a rounded primaryContainer band like the headers) replaces every AlertDialog (delete, Dockge update, Update all, stack action confirm, sign-in). Diagnostics uses `ScreenHeader`.
+- **Impact**: `Components.kt` and the five call sites. No behaviour change. Buttons stay Material pills and text buttons.

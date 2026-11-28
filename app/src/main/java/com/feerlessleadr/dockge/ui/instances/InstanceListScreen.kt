@@ -17,7 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
+import com.feerlessleadr.dockge.ui.components.AppDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -307,7 +306,7 @@ private fun LoginDialog(row: InstanceRow, vm: InstancesViewModel, onDismiss: () 
 
     LaunchedEffect(state) { if (state == ConnectionState.Connected) onDismiss() }
 
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sign in to ${row.instance.name}") },
         text = {
@@ -315,17 +314,17 @@ private fun LoginDialog(row: InstanceRow, vm: InstancesViewModel, onDismiss: () 
                 when (state) {
                     is ConnectionState.NeedsLogin -> {
                         state.lastFailure?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
-                        OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true)
-                        OutlinedTextField(
-                            password, { password = it }, label = { Text("Password") }, singleLine = true,
+                        com.feerlessleadr.dockge.ui.components.AppTextField(username, { username = it }, "Username")
+                        com.feerlessleadr.dockge.ui.components.AppTextField(
+                            password, { password = it }, "Password",
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         )
                     }
                     is ConnectionState.NeedsTwoFactor -> {
                         state.lastFailure?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
-                        OutlinedTextField(
-                            code, { code = it.take(20) }, label = { Text("6-digit code") }, singleLine = true,
+                        com.feerlessleadr.dockge.ui.components.AppTextField(
+                            code, { code = it.take(20) }, "6-digit code",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         )
                     }
