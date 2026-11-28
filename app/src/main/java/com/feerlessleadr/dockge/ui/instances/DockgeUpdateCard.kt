@@ -3,7 +3,7 @@ package com.feerlessleadr.dockge.ui.instances
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.AlertDialog
+import com.feerlessleadr.dockge.ui.components.AppDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -105,7 +105,7 @@ fun DockgeUpdateCard(state: SelfUpdateState?, onUpdate: () -> Unit, onCheck: () 
     }
 
     if (confirming) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirming = false },
             title = { Text("Update Dockge?") },
             text = {

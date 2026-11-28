@@ -16,7 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
+import com.feerlessleadr.dockge.ui.components.AppDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -317,7 +317,7 @@ fun StackDetailScreen(vm: InstancesViewModel, instanceId: String, endpoint: Stri
 
     confirming?.let { p ->
         val where = listOfNotNull(vm.get(instanceId)?.name, server?.name?.takeIf { endpoint.isNotEmpty() }).joinToString(" / ")
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirming = null },
             title = { Text("${p.action.label} ${p.target}?") },
             text = { Text("On $where.\n\n${p.action.warning}") },
