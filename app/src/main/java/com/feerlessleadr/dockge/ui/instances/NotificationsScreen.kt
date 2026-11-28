@@ -1,5 +1,8 @@
 package com.feerlessleadr.dockge.ui.instances
 
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.Icons
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -75,7 +78,7 @@ fun NotificationsScreen(vm: InstancesViewModel, onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ScreenHeader("Alerts", onBack = onBack)
+            ScreenHeader("Alerts", onBack = onBack, icon = rememberVectorPainter(Icons.Filled.Notifications))
             Text(
                 "The app watches your Dockge servers itself and notifies you. No notification server and no Google " +
                     "push are involved. While alerts are on, the app keeps its connections open in the background " +

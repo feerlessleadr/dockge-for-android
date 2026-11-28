@@ -1,5 +1,6 @@
 package com.feerlessleadr.dockge.ui.instances
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ fun UpdatesScreen(vm: InstancesViewModel, onBack: () -> Unit, onOpen: (instanceI
                 ScreenHeader(
                     "Updates", onBack = onBack,
                     subtitle = when (total) { 0 -> "Everything is up to date"; 1 -> "1 stack has an update"; else -> "$total stacks have updates" },
+                    icon = painterResource(R.drawable.ic_update),
                 )
             }
             rows.filter { it.updateTotal > 0 }.forEach { row ->
