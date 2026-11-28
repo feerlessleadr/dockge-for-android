@@ -130,12 +130,18 @@ fun StackDetailScreen(vm: InstancesViewModel, instanceId: String, endpoint: Stri
     val serverUpdates = allUpdates?.get(endpoint)
     val available = serverUpdates?.availableFor(stackName).orEmpty()
     val selfState by vm.selfUpdate(instanceId).collectAsState(initial = null)
-    // The Dockge stack itself: updated only by the safe self-update, never by the plain stack update (it would stop Dockge mid-update).
-    val selfRepo = selfState?.status?.repo
-    val isSelf = endpoint.isEmpty() && selfRepo != null && (
-        loaded?.detail?.containers?.any { SelfUpdatePolicy.isDockgeImage(it.image, selfRepo) } == true ||
-            serverUpdates?.forStack(stackName)?.any { SelfUpdatePolicy.isDockgeImage(it.image, selfRepo) } == true
+    // The Dockge stack itself: updated only by the safe self-update, never by the plain stack update (it would stop Dockge
+    // mid-update). Found by its name in the server's image list, or by a container that is the Dockge image or has the
+    // Dockge container name; it does not depend on the update status having loaded.
+    val dockgeStack by vm.dockgeStack(instanceId).collectAsState(initial = null)
+    val selfStatus = selfState?.status
+    val isSelf = endpoint.isEmpty() && (
+        stackName == dockgeStack ||
+            loaded?.detail?.containers?.any { SelfUpdatePolicy.isDockgeContainer(it.image, it.name, selfStatus?.repo, selfStatus?.containerName) } == true
         )
+    // Like the web's Updates tab: ask the server to check the registry when this stack opens, on pull-to-refresh and on "Check now".
+    var checkTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isSelf, updateRefresh, checkTick) { if (isSelf) vm.checkSelfUpdate(instanceId) }
     val uriHandler = LocalUriHandler.current
 
     // Keyed on the connection too: when the instance reconnects (for example after the phone slept) the loop starts
@@ -241,7 +247,7 @@ fun StackDetailScreen(vm: InstancesViewModel, instanceId: String, endpoint: Stri
                     }
                 }
                 if (isSelf) {
-                    item { DockgeUpdateCard(state = selfState, onUpdate = { vm.updateDockge(instanceId) }) }
+                    item { DockgeUpdateCard(state = selfState, onUpdate = { vm.updateDockge(instanceId) }, onCheck = { checkTick++ }) }
                 } else {
                     item {
                         UpdateSection(

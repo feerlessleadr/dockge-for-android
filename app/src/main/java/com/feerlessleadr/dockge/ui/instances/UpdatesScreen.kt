@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,7 +34,7 @@ import com.feerlessleadr.dockge.R
 @Composable
 fun UpdatesScreen(vm: InstancesViewModel, onBack: () -> Unit, onOpen: (instanceId: String, endpoint: String, name: String) -> Unit) {
     val rows by vm.rows.collectAsState()
-    val total = rows.sumOf { it.updateCount ?: 0 }
+    val total = rows.sumOf { it.updateTotal }
     Scaffold { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -48,10 +50,10 @@ fun UpdatesScreen(vm: InstancesViewModel, onBack: () -> Unit, onOpen: (instanceI
                     subtitle = when (total) { 0 -> "Everything is up to date"; 1 -> "1 stack has an update"; else -> "$total stacks have updates" },
                 )
             }
-            rows.filter { (it.updateCount ?: 0) > 0 || it.dockgeUpdate }.forEach { row ->
+            rows.filter { it.updateTotal > 0 }.forEach { row ->
                 instanceUpdates(vm, row.instance.id, row.instance.name, onOpen)
             }
-            if (total == 0 && rows.none { it.dockgeUpdate }) item {
+            if (total == 0) item {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("No updates found.") }
             }
         }
@@ -75,7 +77,10 @@ private fun LazyListScope.instanceUpdates(
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionHeader(instanceName)
-            if (dockgeUpdateNeedsAttention(self)) DockgeUpdateCard(state = self, onUpdate = { vm.updateDockge(instanceId) })
+            if (dockgeUpdateNeedsAttention(self)) {
+                val scope = rememberCoroutineScope()
+                DockgeUpdateCard(state = self, onUpdate = { vm.updateDockge(instanceId) }, onCheck = { scope.launch { vm.checkSelfUpdate(instanceId) } })
+            }
             withUpdates.forEach { s -> UpdateRow(s, updates?.get(s.endpoint)?.availableFor(s.name).orEmpty().map { it.image }) { onOpen(instanceId, s.endpoint, s.name) } }
         }
     }

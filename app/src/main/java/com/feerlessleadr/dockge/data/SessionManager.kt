@@ -81,7 +81,7 @@ class SessionManager(
      * Reads the Dockge-Enhanced update status (admin token, read only). A failed request keeps the last status and
      * marks the instance unreachable, which is the normal case while Dockge restarts during its own update.
      */
-    suspend fun refreshSelfUpdate(id: String) {
+    suspend fun refreshSelfUpdate(id: String, forceCheck: Boolean = false) {
         val entry = entries[id] ?: return
         val token = vault.get(id)
         if (token == null) {
@@ -89,7 +89,8 @@ class SessionManager(
             return
         }
         try {
-            val status = selfClient.status(entry.baseUrl, token)
+            // A forced check asks the registry now, as the web does when its Updates tab opens; otherwise the server's last result is read.
+            val status = if (forceCheck) selfClient.check(entry.baseUrl, token) else selfClient.status(entry.baseUrl, token)
             setSelf(id) { it.copy(status = status, reachable = true, error = null) }
         } catch (e: CancellationException) {
             throw e

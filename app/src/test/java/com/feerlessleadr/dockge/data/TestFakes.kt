@@ -68,6 +68,9 @@ internal class MemoryInstanceStore(var saved: List<Instance> = emptyList()) : In
 
 /** Stands in for the Dockge self-update REST calls in tests that are not about them: no network, an immediate refusal. */
 internal object NoSelfUpdateApi : com.feerlessleadr.dockge.api.SelfUpdateApi {
+    override suspend fun check(baseUrl: String, token: String): com.feerlessleadr.dockge.api.SelfUpdateStatus =
+        throw com.feerlessleadr.dockge.api.ApiException("No self-update server in this test.")
+
     override suspend fun status(baseUrl: String, token: String): com.feerlessleadr.dockge.api.SelfUpdateStatus =
         throw com.feerlessleadr.dockge.api.ApiException("No self-update server in this test.")
 

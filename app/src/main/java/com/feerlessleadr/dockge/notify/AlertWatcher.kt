@@ -58,7 +58,7 @@ class AlertWatcher(
         if (!settingsStore.load().enabled) return
         lastPoll.clear()
         jobs = listOf(
-            scope.launch { updates.collect { all -> all.forEach { (id, byServer) -> instance(id)?.let { engine.onUpdates(it, byServer) } } } },
+            scope.launch { updates.collect { all -> all.forEach { (id, byServer) -> instance(id)?.let { engine.onUpdates(it, byServer.filterKeys { endpoint -> endpoint.isEmpty() }) } } } },
             scope.launch {
                 var known = emptySet<String>()
                 instances.collect { list ->

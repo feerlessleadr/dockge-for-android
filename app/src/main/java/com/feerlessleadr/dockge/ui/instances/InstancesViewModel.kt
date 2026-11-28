@@ -18,6 +18,7 @@ import com.feerlessleadr.dockge.data.UpdateAll
 import com.feerlessleadr.dockge.data.UpdateAllState
 import com.feerlessleadr.dockge.data.UpdateTarget
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.onEach
 import com.feerlessleadr.dockge.data.SelfUpdateState
 import com.feerlessleadr.dockge.data.Action
 import com.feerlessleadr.dockge.data.ActionOutcome
@@ -47,7 +48,12 @@ data class InstanceRow(
     val updateCount: Int? = null,
     /** True when the Dockge-Enhanced image of this instance has a newer version (the safe self-update offers it). */
     val dockgeUpdate: Boolean = false,
-)
+    /** Why the Dockge update status could not be read (shown on the card), or null. */
+    val dockgeUpdateNote: String? = null,
+) {
+    /** Stacks with an image update plus Dockge itself when it has one. */
+    val updateTotal: Int get() = (updateCount ?: 0) + if (dockgeUpdate) 1 else 0
+}
 
 data class ActionKey(val instanceId: String, val endpoint: String, val stackName: String)
 
@@ -72,7 +78,8 @@ class InstancesViewModel(app: Application) : AndroidViewModel(app) {
                 runningCount = own?.count { st -> st.status == StackStatus.Running },
                 serverCount = 1,
                 updateCount = updates[it.id]?.get("")?.withoutDockgeImages(self[it.id]?.status?.repo ?: UpdateAll.DEFAULT_DOCKGE_REPO)?.availableCount,
-                dockgeUpdate = self[it.id]?.status?.let { s -> SelfUpdatePolicy.targetImage(s) != null } == true,
+                dockgeUpdate = self[it.id]?.status?.updateAvailable == true,
+                dockgeUpdateNote = self[it.id]?.takeIf { st -> st.status == null }?.error,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -131,6 +138,18 @@ class InstancesViewModel(app: Application) : AndroidViewModel(app) {
     /** Asks the server about its own update now (read only). */
     suspend fun refreshSelfUpdate(id: String) = container.sessions.refreshSelfUpdate(id)
 
+    /** Asks the server to check the registry for a Dockge update now, then reads the result (what the web does on its Updates tab). */
+    suspend fun checkSelfUpdate(id: String) = container.sessions.refreshSelfUpdate(id, forceCheck = true)
+
+    /**
+     * The name of this instance's own Dockge stack, found from the server's image list (which names every stack and its
+     * images, before the Dockge image is hidden from the update views), or null when it cannot be told.
+     */
+    fun dockgeStack(id: String): Flow<String?> = combine(container.sessions.updates, container.sessions.selfUpdate) { all, self ->
+        val repo = self[id]?.status?.repo
+        all[id]?.get("")?.images?.firstOrNull { SelfUpdatePolicy.isDockgeImage(it.image, repo ?: SelfUpdatePolicy.DEFAULT_REPO) }?.stack
+    }
+
     /** Starts an update of the whole stack: pull, then recreate. The caller shows the confirm dialog first. */
     fun updateStack(instanceId: String, endpoint: String, stackName: String) = runAction(instanceId, endpoint, stackName, StackAction.Update)
 
@@ -162,8 +181,11 @@ class InstancesViewModel(app: Application) : AndroidViewModel(app) {
             UpdateAll.run(
                 targets = targets,
                 isConnected = { socket.state.value is SocketState.Connected },
-                runOne = { t -> StackActionRunner.run(socket, t.stackName, t.endpoint, StackAction.Update).last().outcome
-                    ?: ActionOutcome.Failed("No result from the server.") },
+                runOne = { t, onOutput ->
+                    StackActionRunner.run(socket, t.stackName, t.endpoint, StackAction.Update)
+                        .onEach { onOutput(it.output) }
+                        .last().outcome ?: ActionOutcome.Failed("No result from the server.")
+                },
                 onChange = { _updateAll.value = it },
             )
             container.sessions.refreshUpdates(instanceId)

@@ -19,6 +19,8 @@ data class UpdateAllState(
     val results: List<UpdateAllResult>,
     val running: Boolean,
     val stoppedBecause: String? = null,
+    /** The terminal output of [current] so far (plain text), for the progress bar and checklist. */
+    val output: String = "",
 ) {
     val done: Int get() = results.size
     val failed: Int get() = results.count { it.outcome is ActionOutcome.Failed }
@@ -55,7 +57,7 @@ object UpdateAll {
     suspend fun run(
         targets: List<UpdateTarget>,
         isConnected: () -> Boolean,
-        runOne: suspend (UpdateTarget) -> ActionOutcome,
+        runOne: suspend (UpdateTarget, onOutput: (String) -> Unit) -> ActionOutcome,
         onChange: (UpdateAllState) -> Unit,
     ): UpdateAllState {
         val results = mutableListOf<UpdateAllResult>()
@@ -67,13 +69,17 @@ object UpdateAll {
                 stopped = "The connection was lost. ${targets.size - index} stack(s) were not updated: check them, then run update all again."
                 break
             }
-            state = state.copy(current = target)
+            state = state.copy(current = target, output = "")
             onChange(state)
-            results += UpdateAllResult(target, runOne(target))
-            state = state.copy(current = null, results = results.toList())
+            val outcome = runOne(target) { text ->
+                state = state.copy(output = text)
+                onChange(state)
+            }
+            results += UpdateAllResult(target, outcome)
+            state = state.copy(current = null, output = "", results = results.toList())
             onChange(state)
         }
-        state = state.copy(running = false, current = null, stoppedBecause = stopped)
+        state = state.copy(running = false, current = null, output = "", stoppedBecause = stopped)
         onChange(state)
         return state
     }

@@ -56,6 +56,9 @@ object SelfUpdatePolicy {
     val ACTIVE_STATES = setOf("backing-up", "verifying-backup", "updating", "waiting-health", "rolling-back")
     val FINISHED_STATES = setOf("succeeded", "failed", "rolled-back", "rollback-failed")
 
+    /** The repository the server checks unless it says otherwise: used to recognise the Dockge stack before the status is known. */
+    const val DEFAULT_REPO = "aerya/dockge-enhanced"
+
     private val DIGEST = Regex("sha256:[a-f0-9]{64}")
     private val REPO = Regex("[a-z0-9._-]+/[a-z0-9._-]+")
 
@@ -87,6 +90,14 @@ object SelfUpdatePolicy {
         val path = name.removePrefix("ghcr.io/").lowercase()
         return path == repo.lowercase()
     }
+
+    /**
+     * Whether a container is Dockge itself: its image is the Dockge-Enhanced image (under [repo], or the default repo
+     * while the status is not known yet), or its name is the container name the server reports.
+     */
+    fun isDockgeContainer(image: String, name: String, repo: String?, containerName: String?): Boolean =
+        isDockgeImage(image, repo?.takeIf { it.isNotBlank() } ?: DEFAULT_REPO) ||
+            name.trimStart('/') == (containerName?.takeIf { it.isNotBlank() } ?: "dockge-enhanced")
 
     /** Short label for a stage name from the server. */
     fun stageLabel(stage: String?): String = when (stage) {
@@ -169,6 +180,8 @@ class SelfUpdateHttpException(val code: Int, message: String) : java.io.IOExcept
  * token the monitoring feed uses). Automation tokens cannot reach these routes.
  */
 interface SelfUpdateApi {
+    /** Asks the server to check the registry now (the web does this when its Updates tab opens), then returns the fresh status. */
+    suspend fun check(baseUrl: String, token: String): SelfUpdateStatus
     suspend fun status(baseUrl: String, token: String): SelfUpdateStatus
     suspend fun start(baseUrl: String, token: String, targetImage: String): SelfUpdateOperation
 }
@@ -180,8 +193,22 @@ class SelfUpdateClient(base: OkHttpClient = OkHttpClient()) : SelfUpdateApi {
         .followSslRedirects(false)
         .build()
 
+    /** A check asks the registry, which the server allows 15 s for. */
+    private val checkHttp = http.newBuilder().callTimeout(CHECK_TIMEOUT_S, TimeUnit.SECONDS).build()
+
     /** The start call runs the whole backup on the server before it answers, so it gets a long timeout. */
     private val startHttp = http.newBuilder().callTimeout(START_TIMEOUT_MIN, TimeUnit.MINUTES).build()
+
+    override suspend fun check(baseUrl: String, token: String): SelfUpdateStatus = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url(baseUrl, "api/watcher/self/check"))
+            .post("{}".toRequestBody("application/json".toMediaType()))
+            .header("Authorization", "Bearer $token")
+        checkHttp.newCall(request.build()).execute().use { response ->
+            val body = response.body.string()
+            if (!response.isSuccessful) throw SelfUpdateHttpException(response.code, httpMessage(response.code, body))
+            SelfUpdateParser.parseStatus(body)
+        }
+    }
 
     override suspend fun status(baseUrl: String, token: String): SelfUpdateStatus = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url(baseUrl, "api/watcher/self/status")).get().header("Authorization", "Bearer $token")
@@ -221,6 +248,7 @@ class SelfUpdateClient(base: OkHttpClient = OkHttpClient()) : SelfUpdateApi {
 
     private companion object {
         const val CALL_TIMEOUT_S = 20L
+        const val CHECK_TIMEOUT_S = 45L
         const val START_TIMEOUT_MIN = 60L
     }
 }

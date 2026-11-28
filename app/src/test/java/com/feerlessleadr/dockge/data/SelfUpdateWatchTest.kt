@@ -32,6 +32,12 @@ class SelfUpdateWatchTest {
         var startGate: CompletableDeferred<Unit>? = null
         var startError: Exception? = null
         val starts = mutableListOf<String>()
+        var checks = 0
+
+        override suspend fun check(baseUrl: String, token: String): SelfUpdateStatus {
+            checks++
+            return status(baseUrl, token)
+        }
 
         override suspend fun status(baseUrl: String, token: String): SelfUpdateStatus {
             val next = if (statuses.isNotEmpty()) statuses.removeFirst() else lastStatus
@@ -137,6 +143,21 @@ class SelfUpdateWatchTest {
         runCurrent()
         assertTrue(api.starts.isEmpty())
         assertEquals("No Dockge update is available.", r.manager.selfUpdate.value[a.id]!!.error)
+    }
+
+    @Test fun aForcedCheckAsksTheServerToCheckBeforeReadingTheStatus() = runTest {
+        val api = FakeSelfApi()
+        api.lastStatus = { status(true, null) }
+        val r = Rig(this, api)
+        val a = r.repo.add("A", "https://a.example.com", blue).getOrThrow()
+        r.vault.put(a.id, "T")
+        r.manager.start(); runCurrent()
+
+        r.manager.refreshSelfUpdate(a.id)
+        assertEquals(0, api.checks)
+        r.manager.refreshSelfUpdate(a.id, forceCheck = true)
+        assertEquals(1, api.checks)
+        assertTrue(r.manager.selfUpdate.value[a.id]!!.status!!.updateAvailable)
     }
 
     @Test fun withoutATokenTheStatusAsksForSignIn() = runTest {
