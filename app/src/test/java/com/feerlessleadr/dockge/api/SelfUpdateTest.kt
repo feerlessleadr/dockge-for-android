@@ -85,6 +85,13 @@ class SelfUpdateTest {
         assertFalse(SelfUpdatePolicy.isDockgeImage("ghcr.io/aerya/dockge-enhanced:latest", ""))
     }
 
+    @Test fun recognisesTheDockgeContainerByImageOrNameEvenBeforeTheStatusIsKnown() {
+        assertTrue(SelfUpdatePolicy.isDockgeContainer("ghcr.io/aerya/dockge-enhanced:latest", "x", null, null))
+        assertTrue(SelfUpdatePolicy.isDockgeContainer("local-build:1", "/dockge-enhanced", null, null))
+        assertTrue(SelfUpdatePolicy.isDockgeContainer("local-build:1", "my-dockge", repo, "my-dockge"))
+        assertFalse(SelfUpdatePolicy.isDockgeContainer("nginx:latest", "web", repo, "dockge-enhanced"))
+    }
+
     @Test fun activeAndFinishedStatesAreDisjointAndKnown() {
         assertTrue(SelfUpdatePolicy.isActive(op("waiting-health")))
         assertFalse(SelfUpdatePolicy.isActive(op("scheduled")))

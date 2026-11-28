@@ -24,6 +24,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -69,9 +70,14 @@ fun StackListScreen(vm: InstancesViewModel, instanceId: String, onBack: () -> Un
     var filter by rememberSaveable { mutableStateOf(Filter.All) }
     val updates by vm.updates(instanceId).collectAsState(initial = null)
     val self by vm.selfUpdate(instanceId).collectAsState(initial = null)
+    val dockgeStack by vm.dockgeStack(instanceId).collectAsState(initial = null)
+    val dockgeUpdate = dockgeStack != null && self?.status?.updateAvailable == true
     val batch by vm.updateAll.collectAsState()
     var confirmingAll by remember { mutableStateOf(false) }
     var refusal by remember { mutableStateOf<String?>(null) }
+    var showBatch by remember { mutableStateOf(true) }
+    // A run that starts, or finishes, brings its sheet back even if it was hidden meanwhile.
+    LaunchedEffect(batch?.running) { if (batch != null) showBatch = true }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     // Opening the list asks for the update status again (it does nothing until the stack list is known).
     val listKnown = servers != null
@@ -93,8 +99,11 @@ fun StackListScreen(vm: InstancesViewModel, instanceId: String, onBack: () -> Un
         val allStacks = all.flatMap { it.stacks }
         val running = allStacks.count { it.status == StackStatus.Running }
         val multi = all.size > 1
-        fun hasUpdate(s: Stack) = updates?.get(s.endpoint)?.availableFor(s.name)?.isNotEmpty() == true
-        val withUpdates = updates?.values?.sumOf { it.availableCount } ?: 0
+        // Dockge's own stack is flagged by the self-update status, not by the image list (which hides the Dockge image).
+        fun hasUpdate(s: Stack) = updates?.get(s.endpoint)?.availableFor(s.name)?.isNotEmpty() == true ||
+            (dockgeUpdate && s.endpoint.isEmpty() && s.name == dockgeStack)
+        // Own stacks only, like the list below (linked servers are separate instances in the app).
+        val withUpdates = (updates?.get("")?.availableCount ?: 0) + if (dockgeUpdate) 1 else 0
         // Dockge's own stacks are never part of "update all" (see UpdateAll.plan).
         val updateTargets = UpdateAll.plan(all, updates.orEmpty(), self?.status?.repo)
         val watcherOff = all.filter { updates?.get(it.endpoint)?.watcherEnabled == false }
@@ -175,7 +184,10 @@ fun StackListScreen(vm: InstancesViewModel, instanceId: String, onBack: () -> Un
                             )
                         }
                     }
-                    if (updateTargets.isNotEmpty()) {
+                    val batchRunning = batch?.takeIf { it.running }
+                    if (batchRunning != null && !showBatch) {
+                        TextButton(onClick = { showBatch = true }) { Text("Update all running: ${batchRunning.done + 1} of ${batchRunning.total}. Show progress") }
+                    } else if (updateTargets.isNotEmpty()) {
                         UpdateAllButton(
                             count = updateTargets.size,
                             enabled = connection == ConnectionState.Connected && batch?.running != true,
@@ -226,7 +238,13 @@ fun StackListScreen(vm: InstancesViewModel, instanceId: String, onBack: () -> Un
             )
         }
         batch?.let { state ->
-            UpdateAllProgress(state, onClose = { vm.dismissUpdateAll() })
+            if (showBatch) {
+                UpdateAllSheet(
+                    state,
+                    onHide = { showBatch = false },
+                    onClose = { showBatch = false; vm.dismissUpdateAll() },
+                )
+            }
         }
     }
 }

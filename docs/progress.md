@@ -159,3 +159,26 @@
 - Owner's request after adding each Dockge individually: the hub no longer lists linked stacks. Each instance expands (chevron) to its own stacks, with status and update chips; tapping a stack opens it. Counts, Updates, the stack list and Update all are restricted to the instance's own stacks.
 - Expansion state is held in memory, so it resets on rotation.
 - Debug unit tests: 168 pass. NOT verified on a device.
+
+## 2026-11-28, instance card width and linked-server update counts (branch fix-instance-card-width, not committed)
+- Owner device test of 0.2.1: (1) instance card text cut off when an update chip is shown; (2) new instance `cpai` showed "Updates 2" and an update notification, but its Updates filter listed no stacks.
+- (1) Cause: the chevron, status tile, update chip and menu button left the name and address almost no width. Chevron and menu buttons are smaller, the chip sits under the status text, and the status line drops "Connected ·".
+- (2) Likely cause (from the code, not confirmed on the device): the stack list's Updates count and the update alerts still summed linked servers' updates, while the list shows only the instance's own stacks. Both now use the instance's own endpoint only (`StackListScreen`, `AlertWatcher`). If `cpai` has no linked servers, this is not the cause and the Diagnostics screen (debug build) is the next step.
+- Debug unit tests: 168 pass. NOT verified on a device.
+- Owner confirmed (2026-11-28) that `cpai` has linked servers, so the linked-server update counts explain the empty Updates view. The fix itself is still not looked at on a device.
+
+## 2026-11-28, Dockge update visible on the main list (same branch, not committed)
+- Owner report: the web shows an update for Dockge on `pveserver`, the app shows none. Since 0.2.1 the Dockge image is hidden from the watcher-based counts, and the Dockge update appeared only on the Updates screen and the Dockge stack's detail card, so the main list, its banner and the instance chip showed nothing for a Dockge-only update.
+- Fix: the instance chip, the banner and the Updates screen count the Dockge update too (`InstanceRow.updateTotal`). The Dockge update is shown whenever the server says `updateAvailable`, even without a usable image digest (the button is then disabled with a note). If the update status cannot be read (for example a refused login), the instance card says so.
+- NOT confirmed which of these applies to `pveserver`: it may also be a failed status read, which the card now reports. Debug unit tests: 168 pass. NOT verified on a device.
+
+## 2026-11-28, Update all shows the same progress screen as a single update (same branch, not committed)
+- Owner report: Update all showed only "Now: <stack>" and "Running". The run now streams each stack's compose output into `UpdateAllState.output`, and a bottom sheet (`UpdateAllSheet`) shows, for the stack being updated, the same progress bar, phase, checklist and "Show full output" as a single update (`ActionProgressContent`). Finished stacks are listed under it with their result. "Hide" keeps the run going; a "Show progress" button brings the sheet back, and the sheet reopens when the run finishes.
+- The bar has no expected item count per stack (it relies on compose's "Pulling n/m" counters), so it can stay indeterminate for stacks that print none.
+- Debug unit tests: 169 pass (1 new for the streamed output). NOT verified on a device.
+
+## 2026-11-28, Dockge update not shown on the Dockge stack: card logic redone (same branch, not committed)
+- Owner report: opening the Dockge stack in the app shows no update, although the web shows one. Re-read the web code (`WatcherUpdatesTab.vue`, `Layout.vue`): the web reads `GET /api/watcher/self/status`, calls `POST /api/watcher/self/check` when its Updates tab opens, and starts the update with `POST /api/watcher/self/update {targetImage: ghcr.io/<repo>@<remoteDigest>}`. The app already did the status read and the start; it never did the check.
+- Bugs found in the app (0.2.1): (1) `DockgeUpdateCard` showed a finished earlier run ("Dockge was updated.") before the update offer. The server keeps the last run until the next one, so after the first successful update every later update was hidden and had no button. (2) The Dockge stack was recognised only after the update status had loaded and only by a container image match; the second test read the already filtered image list, so it could never match. An unrecognised Dockge stack looked like an ordinary up-to-date stack.
+- Fixes: an available update always comes first, the earlier run is a note under it; the card shows when the server last checked, the server's own error, and a "Check now" button; the app asks the server to check when the Dockge stack opens, on pull-to-refresh and on "Check now". The Dockge stack is recognised by its name in the server's image list, or by a container with the Dockge image or the server-reported container name, with the default repo `aerya/dockge-enhanced` when the status is not known. The stack list and the instance tree show an Update chip on the Dockge stack when the server reports an update.
+- Debug unit tests: 171 pass. NOT verified on a device.

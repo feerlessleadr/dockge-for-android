@@ -88,8 +88,8 @@ fun InstanceListScreen(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val connected = rows.count { it.state == ConnectionState.Connected }
-    val withUpdates = rows.filter { (it.updateCount ?: 0) > 0 }
-    val totalUpdates = withUpdates.sumOf { it.updateCount ?: 0 }
+    val withUpdates = rows.filter { it.updateTotal > 0 }
+    val totalUpdates = withUpdates.sumOf { it.updateTotal }
 
     Scaffold(
         bottomBar = { AppNavigationBar(Tabs.INSTANCES, onNavigate) },
@@ -145,6 +145,9 @@ fun InstanceListScreen(
                     val isOpen = id in expanded
                     val own by vm.ownStacks(id).collectAsState(initial = null)
                     val updates by vm.updates(id).collectAsState(initial = null)
+                    val dockgeStack by vm.dockgeStack(id).collectAsState(initial = null)
+                    val selfUpdate by vm.selfUpdate(id).collectAsState(initial = null)
+                    val dockgeUpdate = dockgeStack != null && selfUpdate?.status?.updateAvailable == true
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         InstanceCard(
                             row = row,
@@ -174,7 +177,7 @@ fun InstanceListScreen(
                                     else -> stacks.forEach { s ->
                                         InstanceStackRow(
                                             stack = s,
-                                            hasUpdate = updates?.get("")?.availableFor(s.name)?.isNotEmpty() == true,
+                                            hasUpdate = updates?.get("")?.availableFor(s.name)?.isNotEmpty() == true || (dockgeUpdate && s.name == dockgeStack),
                                             onClick = { onOpenStack(id, s.name) },
                                         )
                                     }
@@ -208,7 +211,8 @@ private fun InstanceCard(
     val s = row.state
     val tone = tone(s)
     ListCard(onClick = onClick) {
-        IconButton(onClick = onToggle) {
+        // Small buttons: the text beside them needs the width (a 48 dp chevron and menu left too little).
+        IconButton(onClick = onToggle, modifier = Modifier.size(32.dp)) {
             Icon(
                 painterResource(R.drawable.ic_chevron_down),
                 contentDescription = if (expanded) "Hide stacks" else "Show stacks",
@@ -239,12 +243,16 @@ private fun InstanceCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = if (tone == Tone.Neutral) MaterialTheme.colorScheme.onSurfaceVariant else if (tone == Tone.Error) MaterialTheme.colorScheme.error else tone.content(),
             )
-        }
-        row.updateCount?.takeIf { it > 0 && s == ConnectionState.Connected }?.let {
-            StatusChip(if (it == 1) "1 update" else "$it updates", Tone.Warn)
+            // Under the text, not beside it: a chip at the end of the row squeezed the name and address.
+            row.updateTotal.takeIf { it > 0 && s == ConnectionState.Connected }?.let {
+                StatusChip(if (it == 1) "1 update" else "$it updates", Tone.Warn, Modifier.padding(top = 4.dp))
+            }
+            row.dockgeUpdateNote?.takeIf { s == ConnectionState.Connected }?.let {
+                Text("Dockge update check failed: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; onEdit() })
                 DropdownMenuItem(text = { Text("Retry connection") }, onClick = { menu = false; onRetry() })
@@ -285,7 +293,7 @@ private fun statusLine(row: InstanceRow): String {
     val s = row.state
     if (s != ConnectionState.Connected || row.stackCount == null) return s.label()
     val servers = if (row.serverCount > 1) " on ${row.serverCount} servers" else ""
-    return "Connected · ${row.stackCount} stacks$servers, ${row.runningCount} running"
+    return "${row.stackCount} stacks$servers, ${row.runningCount} running"
 }
 
 @Composable

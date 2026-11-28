@@ -71,7 +71,7 @@ class UpdateAllTest {
         val final = UpdateAll.run(
             targets = targets,
             isConnected = { true },
-            runOne = { t -> ran += t.stackName; if (t.stackName == "b") ActionOutcome.Failed("boom") else ActionOutcome.Done },
+            runOne = { t, _ -> ran += t.stackName; if (t.stackName == "b") ActionOutcome.Failed("boom") else ActionOutcome.Done },
             onChange = {},
         )
         assertEquals(listOf("a", "b", "c"), ran)
@@ -81,6 +81,19 @@ class UpdateAllTest {
         assertNull(final.stoppedBecause)
     }
 
+    @Test fun runForwardsEachStacksOutputAndClearsItAfterwards() = runTest {
+        val seen = mutableListOf<UpdateAllState>()
+        UpdateAll.run(
+            targets = listOf(UpdateTarget("", "a", "A")),
+            isConnected = { true },
+            runOne = { _, out -> out("[+] Pulling 1/3"); out("[+] Pulling 2/3"); ActionOutcome.Done },
+            onChange = { seen += it },
+        )
+        assertTrue(seen.any { it.current?.stackName == "a" && it.output == "[+] Pulling 2/3" })
+        assertEquals("", seen.last().output)
+        assertEquals(null, seen.last().current)
+    }
+
     @Test fun runStopsWhenTheConnectionIsLost() = runTest {
         val targets = listOf(UpdateTarget("", "a", "A"), UpdateTarget("", "b", "B"))
         var connected = true
@@ -88,7 +101,7 @@ class UpdateAllTest {
         val final = UpdateAll.run(
             targets = targets,
             isConnected = { connected },
-            runOne = { t -> ran += t.stackName; connected = false; ActionOutcome.Failed("The connection was lost.") },
+            runOne = { t, _ -> ran += t.stackName; connected = false; ActionOutcome.Failed("The connection was lost.") },
             onChange = {},
         )
         assertEquals(listOf("a"), ran)

@@ -2,6 +2,7 @@ package com.feerlessleadr.dockge.ui.instances
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -19,68 +20,84 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.feerlessleadr.dockge.R
 import com.feerlessleadr.dockge.api.ImageLinks
+import com.feerlessleadr.dockge.api.SelfUpdateOperation
 import com.feerlessleadr.dockge.api.SelfUpdatePolicy
+import com.feerlessleadr.dockge.core.Uptime
 import com.feerlessleadr.dockge.data.SelfUpdateState
 import com.feerlessleadr.dockge.ui.components.ListCard
 import com.feerlessleadr.dockge.ui.components.StatusTile
 import com.feerlessleadr.dockge.ui.components.Tone
 import com.feerlessleadr.dockge.ui.components.container
 import com.feerlessleadr.dockge.ui.components.content
+import java.time.Instant
 
 /** Whether the Dockge update card has something to say (an update, a run in progress or its result). */
 fun dockgeUpdateNeedsAttention(state: SelfUpdateState?): Boolean {
     if (state == null) return false
     val status = state.status ?: return state.watching
-    return state.watching || SelfUpdatePolicy.isActive(status.operation) || SelfUpdatePolicy.targetImage(status) != null
+    return state.watching || SelfUpdatePolicy.isActive(status.operation) || status.updateAvailable
 }
 
 /**
- * The safe Dockge self-update: offer, confirm, and then show the server's stages while Dockge restarts. The app never
- * runs the plain stack update on Dockge's own stack (that would stop Dockge mid-update), so this card replaces it.
+ * The safe Dockge self-update, the same one the web runs: offer, confirm, and then show the server's stages while
+ * Dockge restarts. The plain stack update is never run on Dockge's own stack (that would stop Dockge mid-update), so
+ * this card replaces it. An update that is available always comes first: the result of an earlier run (kept by the
+ * server until the next one) is only a note under it.
  */
 @Composable
-fun DockgeUpdateCard(state: SelfUpdateState?, onUpdate: () -> Unit) {
+fun DockgeUpdateCard(state: SelfUpdateState?, onUpdate: () -> Unit, onCheck: () -> Unit) {
     val status = state?.status
     val operation = status?.operation
     val active = state?.watching == true || SelfUpdatePolicy.isActive(operation)
+    val available = status?.updateAvailable == true
     val target = status?.let { SelfUpdatePolicy.targetImage(it) }
+    val finished = operation?.takeIf { SelfUpdatePolicy.isFinished(it) }
     var confirming by remember { mutableStateOf(false) }
 
     val tone = when {
         active -> Tone.Info
-        operation?.state == "rollback-failed" || operation?.state == "failed" -> Tone.Error
-        operation?.state == "rolled-back" || target != null -> Tone.Warn
+        available -> Tone.Warn
+        finished?.state == "rollback-failed" || finished?.state == "failed" -> Tone.Error
+        finished?.state == "rolled-back" -> Tone.Warn
         else -> Tone.Ok
     }
     ListCard(container = tone.container()) {
         StatusTile(R.drawable.ic_update, tone, Modifier.align(Alignment.Top))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val content = tone.content()
+            val small = MaterialTheme.typography.bodySmall
             when {
                 active -> ProgressBody(state, content)
-                operation != null && SelfUpdatePolicy.isFinished(operation) -> FinishedBody(operation.state, operation.message, content)
-                target != null && status != null -> {
+                available && status != null -> {
                     Text("Dockge update available", style = MaterialTheme.typography.titleMedium, color = content)
                     Text(
                         "${ImageLinks.shortDigest(status.localDigest)} → ${ImageLinks.shortDigest(status.remoteDigest)}",
-                        fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = content,
+                        fontFamily = FontFamily.Monospace, style = small, color = content,
                     )
                     Text(
                         "Dockge backs up its data first, then restarts. The app is disconnected for a short time and reconnects by itself.",
-                        style = MaterialTheme.typography.bodySmall, color = content,
+                        style = small, color = content,
                     )
-                    if (state?.reachable != true) {
-                        Text("Dockge is not reachable right now.", style = MaterialTheme.typography.bodySmall, color = content)
+                    if (state?.reachable != true) Text("Dockge is not reachable right now.", style = small, color = content)
+                    if (target == null) {
+                        Text("The server did not report a usable image for this update. Update Dockge from its web page.", style = small, color = content)
                     }
-                    Button(enabled = state?.reachable == true, onClick = { confirming = true }) { Text("Update Dockge") }
+                    Button(enabled = state?.reachable == true && target != null, onClick = { confirming = true }) { Text("Update Dockge") }
                 }
+                finished != null -> FinishedBody(finished.state, finished.message, content)
                 status != null -> Text("Dockge is up to date.", style = MaterialTheme.typography.titleMedium, color = content)
-                else -> Text(state?.error ?: "Dockge's update status is not known yet.", style = MaterialTheme.typography.bodySmall, color = content)
+                else -> Text(state?.error ?: "Dockge's update status is not known yet.", style = small, color = content)
             }
-            // A refusal or a failed start is shown here, also when the card is in another state.
-            val error = state?.error
-            if (!active && error != null && status != null) {
-                Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            if (!active) {
+                // Under an offer, the earlier run is only a note.
+                if (available && finished != null) {
+                    Text("Last update: ${lastResult(finished)}", style = small, color = content)
+                }
+                status?.error?.let { Text("The server could not check for an update: $it", style = small, color = MaterialTheme.colorScheme.error) }
+                val error = state?.error
+                if (error != null && status != null) Text(error, style = small, color = MaterialTheme.colorScheme.error)
+                status?.checkedAt?.let { Text("Checked ${Uptime.format(it, Instant.now())} ago.", style = small, color = content) }
+                TextButton(onClick = onCheck, contentPadding = PaddingValues(horizontal = 0.dp)) { Text("Check now") }
             }
         }
     }
@@ -101,6 +118,13 @@ fun DockgeUpdateCard(state: SelfUpdateState?, onUpdate: () -> Unit) {
             dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
         )
     }
+}
+
+private fun lastResult(operation: SelfUpdateOperation): String = when (operation.state) {
+    "succeeded" -> "succeeded."
+    "rolled-back" -> "failed, and the previous version was restored."
+    "rollback-failed" -> "failed, and the rollback did not finish."
+    else -> "did not complete."
 }
 
 @Composable
