@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.feerlessleadr.dockge.DockgeApp
 import com.feerlessleadr.dockge.data.ServerStacks
+import com.feerlessleadr.dockge.api.Stack
 import com.feerlessleadr.dockge.api.StackDetail
 import com.feerlessleadr.dockge.api.StackStatus
 import com.feerlessleadr.dockge.core.Instance
@@ -62,14 +63,15 @@ class InstancesViewModel(app: Application) : AndroidViewModel(app) {
     ) { list, states, stacks, updates, self ->
         list.map {
             val servers = stacks[it.id]
-            val all = servers?.flatMap { sv -> sv.stacks }
+            // Only this instance's own stacks: a linked server is its own instance in the app now.
+            val own = servers?.firstOrNull { sv -> sv.endpoint.isEmpty() }?.stacks
             InstanceRow(
                 instance = it,
                 state = states[it.id] ?: ConnectionState.Connecting,
-                stackCount = all?.size,
-                runningCount = all?.count { st -> st.status == StackStatus.Running },
-                serverCount = servers?.size ?: 1,
-                updateCount = updates[it.id]?.values?.sumOf { u -> u.availableCount },
+                stackCount = own?.size,
+                runningCount = own?.count { st -> st.status == StackStatus.Running },
+                serverCount = 1,
+                updateCount = updates[it.id]?.get("")?.withoutDockgeImages(self[it.id]?.status?.repo ?: UpdateAll.DEFAULT_DOCKGE_REPO)?.availableCount,
                 dockgeUpdate = self[it.id]?.status?.let { s -> SelfUpdatePolicy.targetImage(s) != null } == true,
             )
         }
@@ -108,8 +110,14 @@ class InstancesViewModel(app: Application) : AndroidViewModel(app) {
     /** The last pushed stack list of one instance, or null before the first push. */
     fun stacks(id: String): Flow<List<ServerStacks>?> = container.sessions.stackLists.map { it[id] }
 
+    /** This instance's own stacks (not those of linked servers), or null before the first stack list. */
+    fun ownStacks(id: String): Flow<List<Stack>?> = container.sessions.stackLists.map { lists -> lists[id]?.firstOrNull { it.endpoint.isEmpty() }?.stacks }
+
     /** The image watcher's result per server endpoint of one instance, or null before the first answer. */
-    fun updates(id: String): Flow<Map<String, ServerUpdates>?> = container.sessions.updates.map { it[id] }
+    fun updates(id: String): Flow<Map<String, ServerUpdates>?> = combine(container.sessions.updates, container.sessions.selfUpdate) { all, self ->
+        val repo = self[id]?.status?.repo ?: UpdateAll.DEFAULT_DOCKGE_REPO
+        all[id]?.mapValues { (_, servers) -> servers.withoutDockgeImages(repo) }
+    }
 
     /** Asks the instance's servers for their update status now (read only). */
     suspend fun refreshUpdates(id: String) = container.sessions.refreshUpdates(id)
@@ -128,8 +136,8 @@ class InstancesViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The stacks "update all" would update now on this instance (Dockge itself is never one of them). */
     fun updateAllTargets(instanceId: String): List<UpdateTarget> = UpdateAll.plan(
-        container.sessions.stackLists.value[instanceId].orEmpty(),
-        container.sessions.updates.value[instanceId].orEmpty(),
+        container.sessions.stackLists.value[instanceId].orEmpty().filter { it.endpoint.isEmpty() },
+        container.sessions.updates.value[instanceId].orEmpty().filterKeys { it.isEmpty() },
         container.sessions.selfUpdate.value[instanceId]?.status?.repo,
     )
 

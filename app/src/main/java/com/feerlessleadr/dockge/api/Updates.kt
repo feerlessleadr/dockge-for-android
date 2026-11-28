@@ -28,6 +28,8 @@ data class ServerUpdates(
 ) {
     fun forStack(stack: String): List<ImageUpdate> = images.filter { it.stack == stack }
     fun availableFor(stack: String): List<ImageUpdate> = forStack(stack).filter { it.updateAvailable }
+    /// The same list without the Dockge-Enhanced image: that update is offered only by the safe self-update card.
+    fun withoutDockgeImages(repo: String): ServerUpdates = copy(images = images.filterNot { SelfUpdatePolicy.isDockgeImage(it.image, repo) })
     val availableCount: Int get() = images.filter { it.updateAvailable }.map { it.stack }.distinct().size
 }
 

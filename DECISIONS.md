@@ -146,3 +146,10 @@
 - **Decision**: (b). Targets are the managed stacks that have an update on online servers, excluding any stack with a Dockge-Enhanced image on any server. Runs one at a time through the same call as the stack's own Update button; a failing stack does not stop the run; the run stops if the socket leaves Connected. The button lives on each server's stack list (`StackListScreen`) behind a confirm and a progress dialog.
 - **Rationale**: Reuses the tested per-stack path, keeps Dockge out by construction, and each result is reported per stack.
 - **Impact**: `data/UpdateAll.kt` (plan and run), `InstancesViewModel` (start, dismiss, guards against stack actions while running), `ui/stacks/UpdateAllUi.kt`, `StackListScreen`. Not covered: a run needs the app in the foreground; the instance card does not carry the button.
+
+### 2026-11-28, Each instance shows only its own stacks; linked servers are separate instances in the app
+- **Context**: The owner adds every Dockge server (including linked ones) as its own instance, because the Dockge update has to run on each. The app still listed a hub's linked stacks under the hub, so each stack appeared twice and the counts were wrong.
+- **Options considered**: (a) keep the grouped federation view; (b) show only own stacks, inline on the instance list, as the web UI does for federated instances; (c) open a separate page per instance.
+- **Decision**: (b). The instance list expands inline to that instance's own stacks (endpoint `""` only). Counts, the Updates screen, the stack list, and Update all are per instance. Tapping an instance still opens its stack list, which keeps search, filters and Update all.
+- **Rationale**: Matches how the owner works now, and avoids showing a linked stack twice. The federated server calls stay in the fork's protocol, but the app no longer reads them.
+- **Impact**: `InstancesViewModel` (rows, `ownStacks`, Update all targets), `InstanceListScreen` (chevron and inline rows), `StackListScreen`, `UpdatesScreen`, `MainActivity` (stack navigation from the instance list). Linked stacks are visible only through their own instance.

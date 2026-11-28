@@ -81,7 +81,8 @@ fun StackListScreen(vm: InstancesViewModel, instanceId: String, onBack: () -> Un
 
     Scaffold(
     ) { padding ->
-        val all = servers
+        // Only this instance's own stacks; linked servers are separate instances in the app.
+        val all = servers?.filter { it.endpoint.isEmpty() }
         if (all == null) {
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
                 ScreenHeader(instance?.name ?: "Instance", onBack = onBack)
