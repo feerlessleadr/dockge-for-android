@@ -70,7 +70,7 @@ private fun LazyListScope.instanceUpdates(
         // The Dockge stack is updated only through the safe self-update card, never as a plain stack row.
         fun isSelfStack(s: Stack): Boolean = s.endpoint.isEmpty() && selfRepo != null &&
             updates?.get("")?.forStack(s.name)?.any { SelfUpdatePolicy.isDockgeImage(it.image, selfRepo) } == true
-        val withUpdates = servers.orEmpty().flatMap { it.stacks }.filter { s ->
+        val withUpdates = servers.orEmpty().filter { it.endpoint.isEmpty() }.flatMap { it.stacks }.filter { s ->
             !isSelfStack(s) && updates?.get(s.endpoint)?.availableFor(s.name)?.isNotEmpty() == true
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

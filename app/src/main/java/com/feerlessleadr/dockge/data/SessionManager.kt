@@ -157,6 +157,8 @@ class SessionManager(
                 delay(SELF_UPDATE_POLL_MS)
             }
             setSelf(id) { it.copy(watching = false) }
+            // The server may still list the Dockge image as pending until its next check: ask again now.
+            refreshUpdates(id)
         }
     }
 

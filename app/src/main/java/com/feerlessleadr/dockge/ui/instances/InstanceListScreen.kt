@@ -36,12 +36,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Row
+import com.feerlessleadr.dockge.api.Stack
+import com.feerlessleadr.dockge.ui.stacks.icon
+import com.feerlessleadr.dockge.ui.stacks.label
+import com.feerlessleadr.dockge.ui.stacks.tone
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
@@ -71,10 +78,13 @@ fun InstanceListScreen(
     onOpen: (String) -> Unit,
     onDiagnostics: (String) -> Unit,
     onOpenUpdates: () -> Unit,
+    onOpenStack: (instanceId: String, name: String) -> Unit,
     onNavigate: (String) -> Unit,
 ) {
     val rows by vm.rows.collectAsState()
     var loginFor by remember { mutableStateOf<String?>(null) }
+    // Instances whose own stacks are shown under them. Not kept across rotation (cheap to open again).
+    val expanded = remember { mutableStateListOf<String>() }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val connected = rows.count { it.state == ConnectionState.Connected }
@@ -131,20 +141,47 @@ fun InstanceListScreen(
                     }
                 }
                 items(rows, key = { it.instance.id }) { row ->
-                    InstanceCard(
-                        row = row,
-                        onClick = {
-                            if (row.state is ConnectionState.NeedsLogin || row.state is ConnectionState.NeedsTwoFactor) {
-                                loginFor = row.instance.id
-                            } else if (row.state == ConnectionState.Connected) {
-                                onOpen(row.instance.id)
+                    val id = row.instance.id
+                    val isOpen = id in expanded
+                    val own by vm.ownStacks(id).collectAsState(initial = null)
+                    val updates by vm.updates(id).collectAsState(initial = null)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        InstanceCard(
+                            row = row,
+                            expanded = isOpen,
+                            onToggle = { if (isOpen) expanded.remove(id) else expanded.add(id) },
+                            onClick = {
+                                if (row.state is ConnectionState.NeedsLogin || row.state is ConnectionState.NeedsTwoFactor) {
+                                    loginFor = id
+                                } else if (row.state == ConnectionState.Connected) {
+                                    onOpen(id)
+                                }
+                            },
+                            onEdit = { onEdit(id) },
+                            onRetry = { vm.reconnect(id) },
+                            onSignOut = { vm.signOut(id) },
+                            onDiagnostics = { onDiagnostics(id) },
+                        )
+                        if (isOpen) {
+                            Column(Modifier.padding(start = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val stacks = own
+                                when {
+                                    stacks == null -> Text(
+                                        if (row.state == ConnectionState.Connected) "Waiting for the stack list..." else row.state.label(),
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    stacks.isEmpty() -> Text("This instance has no stacks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    else -> stacks.forEach { s ->
+                                        InstanceStackRow(
+                                            stack = s,
+                                            hasUpdate = updates?.get("")?.availableFor(s.name)?.isNotEmpty() == true,
+                                            onClick = { onOpenStack(id, s.name) },
+                                        )
+                                    }
+                                }
                             }
-                        },
-                        onEdit = { onEdit(row.instance.id) },
-                        onRetry = { vm.reconnect(row.instance.id) },
-                        onSignOut = { vm.signOut(row.instance.id) },
-                        onDiagnostics = { onDiagnostics(row.instance.id) },
-                    )
+                        }
+                    }
                 }
             }
         }
@@ -157,11 +194,27 @@ fun InstanceListScreen(
 }
 
 @Composable
-private fun InstanceCard(row: InstanceRow, onClick: () -> Unit, onEdit: () -> Unit, onRetry: () -> Unit, onSignOut: () -> Unit, onDiagnostics: () -> Unit) {
+private fun InstanceCard(
+    row: InstanceRow,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onRetry: () -> Unit,
+    onSignOut: () -> Unit,
+    onDiagnostics: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     val s = row.state
     val tone = tone(s)
     ListCard(onClick = onClick) {
+        IconButton(onClick = onToggle) {
+            Icon(
+                painterResource(R.drawable.ic_chevron_down),
+                contentDescription = if (expanded) "Hide stacks" else "Show stacks",
+                modifier = Modifier.rotate(if (expanded) 0f else -90f),
+            )
+        }
         when (tone) {
             Tone.Error -> StatusTile(rememberVectorPainter(Icons.Filled.Warning), tone)
             Tone.Warn -> StatusTile(rememberVectorPainter(Icons.Filled.Lock), tone)
@@ -201,6 +254,23 @@ private fun InstanceCard(row: InstanceRow, onClick: () -> Unit, onEdit: () -> Un
                 }
             }
         }
+    }
+}
+
+/** One stack of the instance, shown under it. Its own server call only: linked servers are separate instances. */
+@Composable
+private fun InstanceStackRow(stack: Stack, hasUpdate: Boolean, onClick: () -> Unit) {
+    ListCard(onClick = onClick, enabled = stack.isManaged) {
+        StatusTile(stack.status.icon(), stack.status.tone())
+        Column(Modifier.weight(1f)) {
+            Text(stack.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                stack.status.label(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (hasUpdate) StatusChip("Update", Tone.Warn)
     }
 }
 

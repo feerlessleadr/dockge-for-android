@@ -90,6 +90,7 @@ private fun AppNav() {
                 onOpen = { nav.navigate("stacks/${Uri.encode(it)}") },
                 onDiagnostics = { nav.navigate("diag/${Uri.encode(it)}") },
                 onOpenUpdates = { nav.navigate("updates") },
+                onOpenStack = { iid, name -> nav.navigate("stack/${Uri.encode(iid)}/${Uri.encode(name)}?endpoint=") },
                 onNavigate = goTab,
             )
         }

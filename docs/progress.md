@@ -149,3 +149,13 @@
 - Added the Update all button to each server's stack list. Targets: managed stacks with a server-reported update on online servers; Dockge-Enhanced stacks excluded on every server. Runs stack updates one at a time through the stack's own update call; a failed stack does not stop the rest; the run stops if the connection drops.
 - Tests: 6 new (plan rules incl. Dockge exclusion on linked servers, run order, failure continuation, connection-loss stop). Debug unit tests: 167 pass.
 - NOT verified on a device or live server.
+
+## 2026-11-28, Dockge update still counted after its self-update (branch fix-dockge-update-count, not committed)
+- Owner report: after a successful Dockge self-update, the main list still showed an update, while the Dockge stack said "updated" with no button. Cause: the watcher's image list still held the Dockge image as pending, and the instance count and stack views read it raw.
+- Fix: the Dockge-Enhanced image is removed from every update view (instance count, Updates, stack list, stack detail) through `ServerUpdates.withoutDockgeImages`. After a self-update run ends, the update status is asked again.
+- Tests: 1 new; debug unit tests 168 pass. NOT verified on a device.
+
+## 2026-11-28, Instance list shows each instance's own stacks inline (same branch, not committed)
+- Owner's request after adding each Dockge individually: the hub no longer lists linked stacks. Each instance expands (chevron) to its own stacks, with status and update chips; tapping a stack opens it. Counts, Updates, the stack list and Update all are restricted to the instance's own stacks.
+- Expansion state is held in memory, so it resets on rotation.
+- Debug unit tests: 168 pass. NOT verified on a device.
